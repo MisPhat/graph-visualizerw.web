@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graph Visualizer - Trực quan hóa đồ thị</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:wght@700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #1a4d7a;
+            --secondary: #2d7ab5;
+            --accent: #ff6b35;
+            --success: #4caf50;
+            --warning: #ffc107;
+            --danger: #f44336;
+            --bg: #0a1929;
+            --surface: #132f4c;
+            --surface-light: #1e4976;
+            --text: #e3f2fd;
+            --text-muted: #90caf9;
+            --grid: rgba(45, 122, 181, 0.15);
+            --border: rgba(45, 122, 181, 0.3);
+        }
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: 
+                repeating-linear-gradient(0deg, transparent, transparent 19px, var(--grid) 19px, var(--grid) 20px),
+                repeating-linear-gradient(90deg, transparent, transparent 19px, var(--grid) 19px, var(--grid) 20px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .app-container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: 100vh;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .sidebar {
+            background: linear-gradient(135deg, var(--surface) 0%, var(--primary) 100%);
+            border-right: 2px solid var(--border);
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 8px 0 24px rgba(0, 0, 0, 0.3);
+        }
+        
+        .sidebar::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .sidebar::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        
+        .sidebar::-webkit-scrollbar-thumb {
+            background: var(--secondary);
+            border-radius: 4px;
+        }
+        
+        .header {
+            margin-bottom: 30px;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 20px;
+        }
+        
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            animation: slideIn 0.6s ease-out backwards;
+        }
+        
+        .section:nth-child(1) { animation-delay: 0.1s; }
+        .section:nth-child(2) { animation-delay: 0.2s; }
+        .section:nth-child(3) { animation-delay: 0.3s; }
+        .section:nth-child(4) { animation-delay: 0.4s; }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 12px;
+            border-left: 3px solid var(--accent);
+            padding-left: 10px;
+        }
+        
+        .button-group {
+            display: grid;
+            gap: 8px;
+        }
+        
+        button {
+            background: var(--surface-light);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 10px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            text-align: left;
+        }
+        
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s;
+        }
+        
+        button:hover::before {
+            left: 100%;
+        }
+        
+        button:hover {
+            background: var(--secondary);
+            border-color: var(--secondary);
+            transform: translateX(4px);
+            box-shadow: 0 4px 12px rgba(45, 122, 181, 0.3);
+        }
+        
+        button:active {
+            transform: translateX(2px) scale(0.98);
+        }
+        
+        button.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        
+        .control-group {
+            display: grid;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        
+        label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+            display: block;
+        }
+        
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            margin-top: 8px;
+        }
+        
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+        
+        .canvas-container {
+            position: relative;
+            background: linear-gradient(135deg, #0d1b2a 0%, #1a2332 100%);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .toolbar {
+            background: var(--surface);
+            border-bottom: 2px solid var(--border);
+            padding: 15px 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .toolbar-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .toolbar button {
+            padding: 8px 16px;
+            font-size: 11px;
+        }
+        
+        .toolbar-divider {
+            width: 1px;
+            height: 30px;
+            background: var(--border);
+        }
+        
+        #canvas {
+            flex: 1;
+            cursor: crosshair;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            background: rgba(19, 47, 76, 0.95);
+            border: 2px solid var(--border);
+            padding: 15px;
+            min-width: 250px;
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .info-panel.show {
+            display: block;
+        }
+        
+        .info-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .info-content {
+            font-size: 12px;
+            line-height: 1.6;
+            color: var(--text);
+        }
+        
+        .info-content pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-left: 3px solid var(--accent);
+            margin: 10px 0;
+            overflow-x: auto;
+            font-size: 11px;
+        }
+        
+        .status-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface);
+            border-top: 2px solid var(--border);
+            padding: 8px 20px;
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        
+        .modal.show {
+            display: flex;
+            animation: fadeIn 0.3s;
+        }
+        
+        .modal-content {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal-header {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+        
+        .modal-body {
+            margin-bottom: 20px;
+        }
+        
+        .modal-body textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+        
+        .modal-footer {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 50px;
+            right: 20px;
+            background: rgba(19, 47, 76, 0.95);
+            border: 2px solid var(--border);
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        .legend-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+            font-size: 11px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-radius: 50%;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            padding: 15px 20px;
+            min-width: 300px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 2000;
+            display: none;
+            animation: slideInRight 0.3s;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .notification.show {
+            display: block;
+        }
+        
+        .notification.success {
+            border-color: var(--success);
+        }
+        
+        .notification.error {
+            border-color: var(--danger);
+        }
+        
+        .notification.warning {
+            border-color: var(--warning);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="header">
+                <h1>Graph Visualizer</h1>
+                <div class="subtitle">Scientific Blueprint v2.0</div>
+            </div>
+            
+            <!-- Graph Type -->
+            <div class="section">
+                <div class="section-title">⚙ Cấu hình đồ thị</div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="directed" onchange="updateGraphType()">
+                    <label for="directed" style="margin: 0; text-transform: none;">Đồ thị có hướng</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="weighted" onchange="updateGraphType()">
+                    <label for="weighted" style="margin: 0; text-transform: none;">Đồ thị có trọng số</label>
+                </div>
+            </div>
+            
+            <!-- Basic Operations -->
+            <div class="section">
+                <div class="section-title">📊 Thao tác cơ bản</div>
+                <div class="button-group">
+                    <button onclick="setMode('addNode')">➕ Thêm đỉnh (Click)</button>
+                    <button onclick="setMode('addEdge')">🔗 Thêm cạnh (Click 2 đỉnh)</button>
+                    <button onclick="setMode('removeNode')">❌ Xóa đỉnh</button>
+                    <button onclick="setMode('removeEdge')">✂️ Xóa cạnh</button>
+                    <button onclick="clearGraph()">🗑️ Xóa toàn bộ</button>
+                </div>
+            </div>
+            
+            <!-- Algorithms -->
+            <div class="section">
+                <div class="section-title">🔍 Thuật toán duyệt</div>
+                <div class="button-group">
+                    <button onclick="runBFS()">BFS - Duyệt theo chiều rộng</button>
+                    <button onclick="runDFS()">DFS - Duyệt theo chiều sâu</button>
+                </div>
+                <div class="control-group">
+                    <label>Đỉnh bắt đầu:</label>
+                    <input type="number" id="startNode" value="0" min="0">
+                </div>
+            </div>
+            
+            <!-- Shortest Path -->
+            <div class="section">
+                <div class="section-title">🎯 Đường đi ngắn nhất</div>
+                <div class="button-group">
+                    <button onclick="runDijkstra()">Dijkstra Algorithm</button>
+                </div>
+                <div class="control-group">
+                    <label>Từ đỉnh:</label>
+                    <input type="number" id="sourceNode" value="0" min="0">
+                    <label>Đến đỉnh:</label>
+                    <input type="number" id="targetNode" value="1" min="0">
+                </div>
+            </div>
+            
+            <!-- Bipartite Check -->
+            <div class="section">
+                <div class="section-title">🔲 Kiểm tra đồ thị</div>
+                <div class="button-group">
+                    <button onclick="checkBipartite()">Kiểm tra đồ thị 2 phía</button>
+                </div>
+            </div>
+            
+            <!-- Advanced Algorithms -->
+            <div class="section">
+                <div class="section-title">🚀 Thuật toán nâng cao</div>
+                <div class="button-group">
+                    <button onclick="runPrim()">Prim - Cây khung nhỏ nhất</button>
+                    <button onclick="runKruskal()">Kruskal - Cây khung nhỏ nhất</button>
+                    <button onclick="runFordFulkerson()">Ford-Fulkerson - Luồng cực đại</button>
+                    <button onclick="runFleury()">Fleury - Chu trình Euler</button>
+                    <button onclick="runHierholzer()">Hierholzer - Chu trình Euler</button>
+                </div>
+            </div>
+            
+            <!-- Representation -->
+            <div class="section">
+                <div class="section-title">📋 Biểu diễn đồ thị</div>
+                <div class="button-group">
+                    <button onclick="showRepresentation('adjacency-matrix')">Ma trận kề</button>
+                    <button onclick="showRepresentation('adjacency-list')">Danh sách kề</button>
+                    <button onclick="showRepresentation('edge-list')">Danh sách cạnh</button>
+                </div>
+            </div>
+            
+            <!-- Save/Load -->
+            <div class="section">
+                <div class="section-title">💾 Lưu/Tải đồ thị</div>
+                <div class="button-group">
+                    <button onclick="saveGraph()">💾 Lưu đồ thị</button>
+                    <button onclick="loadGraph()">📂 Tải đồ thị</button>
+                    <button onclick="importGraph()">📥 Import từ JSON</button>
+                    <button onclick="exportGraph()">📤 Export JSON</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Canvas -->
+        <div class="canvas-container">
+            <div class="toolbar">
+                <div class="toolbar-group">
+                    <button onclick="resetVisualization()">⟲ Reset</button>
+                    <button onclick="generateRandomGraph()">🎲 Đồ thị ngẫu nhiên</button>
+                </div>
+                <div class="toolbar-divider"></div>
+                <div class="toolbar-group">
+                    <label style="margin: 0;">Tốc độ:</label>
+                    <select id="animationSpeed" onchange="updateSpeed()">
+                        <option value="50">Rất nhanh</option>
+                        <option value="200">Nhanh</option>
+                        <option value="500" selected>Trung bình</option>
+                        <option value="1000">Chậm</option>
+                        <option value="2000">Rất chậm</option>
+                    </select>
+                </div>
+            </div>
+            
+            <canvas id="canvas"></canvas>
+            
+            <div class="info-panel" id="infoPanel">
+                <div class="info-title">Thông tin</div>
+                <div class="info-content" id="infoContent"></div>
+            </div>
+            
+            <div class="legend">
+                <div class="legend-title">Chú thích</div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #2196f3;"></div>
+                    <span>Đỉnh chưa thăm</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #4caf50;"></div>
+                    <span>Đỉnh đang xét</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ff6b35;"></div>
+                    <span>Đỉnh đã thăm</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ffc107;"></div>
+                    <span>Đường đi</span>
+                </div>
+            </div>
+            
+            <div class="status-bar">
+                <div class="status-item">
+                    <div class="status-dot"></div>
+                    <span id="statusText">Sẵn sàng</span>
+                </div>
+                <div class="status-item">
+                    <span>Đỉnh: <strong id="nodeCount">0</strong></span>
+                    <span>Cạnh: <strong id="edgeCount">0</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal for Import/Export -->
+    <div class="modal" id="importModal">
+        <div class="modal-content">
+            <div class="modal-header">Import đồ thị từ JSON</div>
+            <div class="modal-body">
+                <textarea id="importData" placeholder='Nhập dữ liệu JSON...'></textarea>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closeModal()">Hủy</button>
+                <button onclick="processImport()">Import</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="exportModal">
+        <div class="modal-content">
+            <div class="modal-header">Export đồ thị</div>
+            <div class="modal-body">
+                <textarea id="exportData" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button onclick="copyToClipboard()">Copy</button>
+                <button onclick="closeModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Global variables
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let nodes = [];
+        let edges = [];
+        let isDirected = false;
+        let isWeighted = false;
+        let currentMode = 'addNode';
+        let selectedNode = null;
+        let animationSpeed = 500;
+        let isAnimating = false;
+        
+        // Initialize canvas
+        function initCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            draw();
+        }
+        
+        window.addEventListener('resize', initCanvas);
+        initCanvas();
+        
+        // Node class
+        class Node {
+            constructor(x, y, id) {
+                this.x = x;
+                this.y = y;
+                this.id = id;
+                this.radius = 25;
+                this.color = '#2196f3';
+                this.label = id.toString();
+            }
+            
+            draw(ctx) {
+                // Shadow
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetX = 2;
+                ctx.shadowOffsetY = 2;
+                
+                // Circle
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = '#90caf9';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.shadowColor = 'transparent';
+                
+                // Label
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 14px JetBrains Mono';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.label, this.x, this.y);
+            }
+            
+            contains(x, y) {
+                const dx = x - this.x;
+                const dy = y - this.y;
+                return dx * dx + dy * dy <= this.radius * this.radius;
+            }
+        }
+        
+        // Edge class
+        class Edge {
+            constructor(from, to, weight = 1) {
+                this.from = from;
+                this.to = to;
+                this.weight = weight;
+                this.color = '#90caf9';
+            }
+            
+            draw(ctx, directed, weighted) {
+                const fromNode = nodes[this.from];
+                const toNode = nodes[this.to];
+                
+                if (!fromNode || !toNode) return;
+                
+                const dx = toNode.x - fromNode.x;
+                const dy = toNode.y - fromNode.y;
+                const angle = Math.atan2(dy, dx);
+                
+                const fromX = fromNode.x + Math.cos(angle) * fromNode.radius;
+                const fromY = fromNode.y + Math.sin(angle) * fromNode.radius;
+                const toX = toNode.x - Math.cos(angle) * toNode.radius;
+                const toY = toNode.y - Math.sin(angle) * toNode.radius;
+                
+                // Draw line
+                ctx.beginPath();
+                ctx.moveTo(fromX, fromY);
+                ctx.lineTo(toX, toY);
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Draw arrow for directed graph
+                if (directed) {
+                    const arrowSize = 12;
+                    ctx.beginPath();
+                    ctx.moveTo(toX, toY);
+                    ctx.lineTo(
+                        toX - arrowSize * Math.cos(angle - Math.PI / 6),
+                        toY - arrowSize * Math.sin(angle - Math.PI / 6)
+                    );
+                    ctx.lineTo(
+                        toX - arrowSize * Math.cos(angle + Math.PI / 6),
+                        toY - arrowSize * Math.sin(angle + Math.PI / 6)
+                    );
+                    ctx.closePath();
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                }
+                
+                // Draw weight
+                if (weighted) {
+                    const midX = (fromX + toX) / 2;
+                    const midY = (fromY + toY) / 2;
+                    
+                    ctx.fillStyle = '#0a1929';
+                    ctx.fillRect(midX - 15, midY - 10, 30, 20);
+                    
+                    ctx.fillStyle = '#ffc107';
+                    ctx.font = 'bold 12px JetBrains Mono';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(this.weight.toString(), midX, midY);
+                }
+            }
+        }
+        
+        // Draw everything
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw edges
+            edges.forEach(edge => edge.draw(ctx, isDirected, isWeighted));
+            
+            // Draw nodes
+            nodes.forEach(node => node.draw(ctx));
+        }
+        
+        // Update counts
+        function updateCounts() {
+            document.getElementById('nodeCount').textContent = nodes.length;
+            document.getElementById('edgeCount').textContent = edges.length;
+        }
+        
+        // Set mode
+        function setMode(mode) {
+            currentMode = mode;
+            selectedNode = null;
+            document.querySelectorAll('.sidebar button').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            updateStatus(`Mode: ${mode}`);
+        }
+        
+        // Update graph type
+        function updateGraphType() {
+            isDirected = document.getElementById('directed').checked;
+            isWeighted = document.getElementById('weighted').checked;
+            draw();
+        }
+        
+        // Update speed
+        function updateSpeed() {
+            animationSpeed = parseInt(document.getElementById('animationSpeed').value);
+        }
+        
+        // Canvas click handler
+        canvas.addEventListener('click', (e) => {
+            if (isAnimating) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const clickedNode = nodes.find(node => node.contains(x, y));
+            
+            switch (currentMode) {
+                case 'addNode':
+                    if (!clickedNode) {
+                        const id = nodes.length;
+                        nodes.push(new Node(x, y, id));
+                        updateCounts();
+                        draw();
+                        showNotification('Đã thêm đỉnh ' + id, 'success');
+                    }
+                    break;
+                    
+                case 'addEdge':
+                    if (clickedNode) {
+                        if (!selectedNode) {
+                            selectedNode = clickedNode;
+                            clickedNode.color = '#4caf50';
+                            draw();
+                        } else {
+                            if (selectedNode !== clickedNode) {
+                                let weight = 1;
+                                if (isWeighted) {
+                                    weight = parseInt(prompt('Nhập trọng số:', '1')) || 1;
+                                }
+                                edges.push(new Edge(selectedNode.id, clickedNode.id, weight));
+                                updateCounts();
+                                showNotification(`Đã thêm cạnh ${selectedNode.id} → ${clickedNode.id}`, 'success');
+                            }
+                            selectedNode.color = '#2196f3';
+                            selectedNode = null;
+                            draw();
+                        }
+                    }
+                    break;
+                    
+                case 'removeNode':
+                    if (clickedNode) {
+                        const id = clickedNode.id;
+                        nodes = nodes.filter(n => n.id !== id);
+                        edges = edges.filter(e => e.from !== id && e.to !== id);
+                        // Renumber nodes
+                        nodes.forEach((node, index) => {
+                            const oldId = node.id;
+                            node.id = index;
+                            node.label = index.toString();
+                            edges.forEach(edge => {
+                                if (edge.from === oldId) edge.from = index;
+                                if (edge.to === oldId) edge.to = index;
+                            });
+                        });
+                        updateCounts();
+                        draw();
+                        showNotification('Đã xóa đỉnh', 'success');
+                    }
+                    break;
+                    
+                case 'removeEdge':
+                    if (clickedNode) {
+                        if (!selectedNode) {
+                            selectedNode = clickedNode;
+                            clickedNode.color = '#4caf50';
+                            draw();
+                        } else {
+                            const edgeIndex = edges.findIndex(e => 
+                                (e.from === selectedNode.id && e.to === clickedNode.id) ||
+                                (!isDirected && e.from === clickedNode.id && e.to === selectedNode.id)
+                            );
+                            if (edgeIndex !== -1) {
+                                edges.splice(edgeIndex, 1);
+                                updateCounts();
+                                showNotification('Đã xóa cạnh', 'success');
+                            }
+                            selectedNode.color = '#2196f3';
+                            selectedNode = null;
+                            draw();
+                        }
+                    }
+                    break;
+            }
+        });
+        
+        // Clear graph
+        function clearGraph() {
+            if (confirm('Bạn có chắc muốn xóa toàn bộ đồ thị?')) {
+                nodes = [];
+                edges = [];
+                selectedNode = null;
+                isAnimating = false;
+                updateCounts();
+                draw();
+                hideInfo();
+                updateStatus('Đã xóa - Sẵn sàng vẽ đồ thị mới');
+                showNotification('Đã xóa toàn bộ đồ thị', 'success');
+            }
+        }
+        
+        // Generate random graph
+        function generateRandomGraph() {
+            const numNodes = parseInt(prompt('Số đỉnh:', '8')) || 8;
+            const numEdges = parseInt(prompt('Số cạnh:', '12')) || 12;
+            
+            nodes = [];
+            edges = [];
+            
+            const padding = 100;
+            const width = canvas.width - 2 * padding;
+            const height = canvas.height - 2 * padding;
+            
+            for (let i = 0; i < numNodes; i++) {
+                const angle = (2 * Math.PI * i) / numNodes;
+                const radius = Math.min(width, height) / 2 - 50;
+                const x = canvas.width / 2 + radius * Math.cos(angle);
+                const y = canvas.height / 2 + radius * Math.sin(angle);
+                nodes.push(new Node(x, y, i));
+            }
+            
+            for (let i = 0; i < numEdges; i++) {
+                const from = Math.floor(Math.random() * numNodes);
+                const to = Math.floor(Math.random() * numNodes);
+                if (from !== to) {
+                    const weight = isWeighted ? Math.floor(Math.random() * 10) + 1 : 1;
+                    edges.push(new Edge(from, to, weight));
+                }
+            }
+            
+            updateCounts();
+            draw();
+            showNotification('Đã tạo đồ thị ngẫu nhiên', 'success');
+        }
+        
+        // BFS Algorithm
+        async function runBFS() {
+            const start = parseInt(document.getElementById('startNode').value);
+            if (start < 0 || start >= nodes.length) {
+                showNotification('Đỉnh bắt đầu không hợp lệ!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            const visited = new Array(nodes.length).fill(false);
+            const queue = [start];
+            visited[start] = true;
+            const order = [];
+            
+            showInfo('BFS - Breadth First Search', 'Bắt đầu từ đỉnh ' + start);
+            
+            while (queue.length > 0) {
+                const current = queue.shift();
+                order.push(current);
+                
+                nodes[current].color = '#4caf50';
+                draw();
+                await sleep(animationSpeed);
+                
+                const neighbors = getNeighbors(current);
+                for (const neighbor of neighbors) {
+                    if (!visited[neighbor]) {
+                        visited[neighbor] = true;
+                        queue.push(neighbor);
+                        nodes[neighbor].color = '#ffc107';
+                    }
+                }
+                
+                draw();
+                await sleep(animationSpeed);
+                
+                nodes[current].color = '#ff6b35';
+                draw();
+            }
+            
+            showInfo('BFS - Hoàn thành', `Thứ tự duyệt: ${order.join(' → ')}`);
+            isAnimating = false;
+        }
+        
+        // DFS Algorithm
+        async function runDFS() {
+            const start = parseInt(document.getElementById('startNode').value);
+            if (start < 0 || start >= nodes.length) {
+                showNotification('Đỉnh bắt đầu không hợp lệ!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            const visited = new Array(nodes.length).fill(false);
+            const order = [];
+            
+            showInfo('DFS - Depth First Search', 'Bắt đầu từ đỉnh ' + start);
+            
+            async function dfsVisit(node) {
+                visited[node] = true;
+                order.push(node);
+                
+                nodes[node].color = '#4caf50';
+                draw();
+                await sleep(animationSpeed);
+                
+                const neighbors = getNeighbors(node);
+                for (const neighbor of neighbors) {
+                    if (!visited[neighbor]) {
+                        await dfsVisit(neighbor);
+                    }
+                }
+                
+                nodes[node].color = '#ff6b35';
+                draw();
+                await sleep(animationSpeed);
+            }
+            
+            await dfsVisit(start);
+            
+            showInfo('DFS - Hoàn thành', `Thứ tự duyệt: ${order.join(' → ')}`);
+            isAnimating = false;
+        }
+        
+        // Dijkstra Algorithm
+        async function runDijkstra() {
+            const source = parseInt(document.getElementById('sourceNode').value);
+            const target = parseInt(document.getElementById('targetNode').value);
+            
+            if (source < 0 || source >= nodes.length || target < 0 || target >= nodes.length) {
+                showNotification('Đỉnh không hợp lệ!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            const dist = new Array(nodes.length).fill(Infinity);
+            const prev = new Array(nodes.length).fill(null);
+            const visited = new Array(nodes.length).fill(false);
+            
+            dist[source] = 0;
+            
+            showInfo('Dijkstra Algorithm', `Tìm đường đi từ ${source} → ${target}`);
+            
+            for (let i = 0; i < nodes.length; i++) {
+                let u = -1;
+                let minDist = Infinity;
+                
+                for (let v = 0; v < nodes.length; v++) {
+                    if (!visited[v] && dist[v] < minDist) {
+                        minDist = dist[v];
+                        u = v;
+                    }
+                }
+                
+                if (u === -1) break;
+                
+                visited[u] = true;
+                nodes[u].color = '#4caf50';
+                draw();
+                await sleep(animationSpeed);
+                
+                const neighbors = getNeighbors(u);
+                for (const v of neighbors) {
+                    const edge = edges.find(e => 
+                        (e.from === u && e.to === v) || 
+                        (!isDirected && e.from === v && e.to === u)
+                    );
+                    const weight = edge ? edge.weight : 1;
+                    
+                    if (!visited[v] && dist[u] + weight < dist[v]) {
+                        dist[v] = dist[u] + weight;
+                        prev[v] = u;
+                    }
+                }
+                
+                nodes[u].color = '#ff6b35';
+                draw();
+            }
+            
+            // Highlight path
+            if (dist[target] !== Infinity) {
+                const path = [];
+                let current = target;
+                while (current !== null) {
+                    path.unshift(current);
+                    current = prev[current];
+                }
+                
+                for (const node of path) {
+                    nodes[node].color = '#ffc107';
+                }
+                
+                // Highlight edges in path
+                for (let i = 0; i < path.length - 1; i++) {
+                    const edge = edges.find(e => 
+                        (e.from === path[i] && e.to === path[i + 1]) ||
+                        (!isDirected && e.from === path[i + 1] && e.to === path[i])
+                    );
+                    if (edge) edge.color = '#ffc107';
+                }
+                
+                draw();
+                showInfo('Dijkstra - Hoàn thành', 
+                    `Đường đi ngắn nhất: ${path.join(' → ')}<br>Độ dài: ${dist[target]}`);
+            } else {
+                showInfo('Dijkstra - Hoàn thành', 'Không có đường đi!');
+            }
+            
+            isAnimating = false;
+        }
+        
+        // Check Bipartite
+        async function checkBipartite() {
+            if (nodes.length === 0) {
+                showNotification('Đồ thị rỗng!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            const color = new Array(nodes.length).fill(-1);
+            const queue = [0];
+            color[0] = 0;
+            let isBipartite = true;
+            
+            showInfo('Kiểm tra đồ thị 2 phía', 'Đang kiểm tra...');
+            
+            while (queue.length > 0 && isBipartite) {
+                const u = queue.shift();
+                nodes[u].color = color[u] === 0 ? '#2196f3' : '#9c27b0';
+                draw();
+                await sleep(animationSpeed);
+                
+                const neighbors = getNeighbors(u);
+                for (const v of neighbors) {
+                    if (color[v] === -1) {
+                        color[v] = 1 - color[u];
+                        queue.push(v);
+                    } else if (color[v] === color[u]) {
+                        isBipartite = false;
+                        nodes[u].color = '#f44336';
+                        nodes[v].color = '#f44336';
+                        draw();
+                        break;
+                    }
+                }
+            }
+            
+            // Color unvisited nodes
+            for (let i = 0; i < nodes.length; i++) {
+                if (color[i] !== -1) {
+                    nodes[i].color = color[i] === 0 ? '#2196f3' : '#9c27b0';
+                }
+            }
+            draw();
+            
+            if (isBipartite) {
+                showInfo('Kết quả', 'Đây LÀ đồ thị 2 phía!<br>Hai tập đỉnh được tô màu xanh và tím.');
+                showNotification('Đây là đồ thị 2 phía!', 'success');
+            } else {
+                showInfo('Kết quả', 'Đây KHÔNG PHẢI là đồ thị 2 phía!<br>Các đỉnh màu đỏ vi phạm điều kiện.');
+                showNotification('Không phải đồ thị 2 phía!', 'error');
+            }
+            
+            isAnimating = false;
+        }
+        
+        // Prim's Algorithm
+        async function runPrim() {
+            if (nodes.length === 0) {
+                showNotification('Đồ thị rỗng!', 'error');
+                return;
+            }
+            
+            if (isDirected) {
+                showNotification('Thuật toán Prim chỉ áp dụng cho đồ thị vô hướng!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            const inMST = new Array(nodes.length).fill(false);
+            const key = new Array(nodes.length).fill(Infinity);
+            const parent = new Array(nodes.length).fill(-1);
+            
+            key[0] = 0;
+            const mstEdges = [];
+            let totalWeight = 0;
+            
+            showInfo("Prim's Algorithm", 'Tìm cây khung nhỏ nhất...');
+            
+            for (let count = 0; count < nodes.length; count++) {
+                let u = -1;
+                let minKey = Infinity;
+                
+                for (let v = 0; v < nodes.length; v++) {
+                    if (!inMST[v] && key[v] < minKey) {
+                        minKey = key[v];
+                        u = v;
+                    }
+                }
+                
+                if (u === -1) break;
+                
+                inMST[u] = true;
+                nodes[u].color = '#4caf50';
+                
+                if (parent[u] !== -1) {
+                    const edge = edges.find(e => 
+                        (e.from === parent[u] && e.to === u) ||
+                        (e.from === u && e.to === parent[u])
+                    );
+                    if (edge) {
+                        edge.color = '#4caf50';
+                        mstEdges.push(edge);
+                        totalWeight += edge.weight;
+                    }
+                }
+                
+                draw();
+                await sleep(animationSpeed);
+                
+                const neighbors = getNeighbors(u);
+                for (const v of neighbors) {
+                    const edge = edges.find(e => 
+                        (e.from === u && e.to === v) ||
+                        (e.from === v && e.to === u)
+                    );
+                    const weight = edge ? edge.weight : 1;
+                    
+                    if (!inMST[v] && weight < key[v]) {
+                        key[v] = weight;
+                        parent[v] = u;
+                    }
+                }
+            }
+            
+            showInfo("Prim's Algorithm - Hoàn thành", 
+                `Tổng trọng số cây khung: ${totalWeight}<br>Số cạnh: ${mstEdges.length}`);
+            showNotification('Đã tìm cây khung nhỏ nhất!', 'success');
+            
+            isAnimating = false;
+        }
+        
+        // Kruskal's Algorithm
+        async function runKruskal() {
+            if (nodes.length === 0 || edges.length === 0) {
+                showNotification('Đồ thị rỗng hoặc không có cạnh!', 'error');
+                return;
+            }
+            
+            if (isDirected) {
+                showNotification('Thuật toán Kruskal chỉ áp dụng cho đồ thị vô hướng!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            // Union-Find
+            const parent = Array.from({length: nodes.length}, (_, i) => i);
+            const rank = new Array(nodes.length).fill(0);
+            
+            function find(x) {
+                if (parent[x] !== x) {
+                    parent[x] = find(parent[x]);
+                }
+                return parent[x];
+            }
+            
+            function union(x, y) {
+                const px = find(x);
+                const py = find(y);
+                
+                if (px === py) return false;
+                
+                if (rank[px] < rank[py]) {
+                    parent[px] = py;
+                } else if (rank[px] > rank[py]) {
+                    parent[py] = px;
+                } else {
+                    parent[py] = px;
+                    rank[px]++;
+                }
+                return true;
+            }
+            
+            // Sort edges by weight
+            const sortedEdges = [...edges].sort((a, b) => a.weight - b.weight);
+            const mstEdges = [];
+            let totalWeight = 0;
+            
+            showInfo("Kruskal's Algorithm", 'Tìm cây khung nhỏ nhất...');
+            
+            for (const edge of sortedEdges) {
+                edge.color = '#ffc107';
+                draw();
+                await sleep(animationSpeed);
+                
+                if (union(edge.from, edge.to)) {
+                    edge.color = '#4caf50';
+                    mstEdges.push(edge);
+                    totalWeight += edge.weight;
+                    
+                    nodes[edge.from].color = '#4caf50';
+                    nodes[edge.to].color = '#4caf50';
+                } else {
+                    edge.color = '#f44336';
+                }
+                
+                draw();
+                await sleep(animationSpeed);
+                
+                if (mstEdges.length === nodes.length - 1) break;
+            }
+            
+            showInfo("Kruskal's Algorithm - Hoàn thành", 
+                `Tổng trọng số cây khung: ${totalWeight}<br>Số cạnh: ${mstEdges.length}`);
+            showNotification('Đã tìm cây khung nhỏ nhất!', 'success');
+            
+            isAnimating = false;
+        }
+        
+        // Ford-Fulkerson Algorithm
+        async function runFordFulkerson() {
+            showNotification('Thuật toán Ford-Fulkerson cần đồ thị có hướng với source và sink!', 'warning');
+            
+            const source = parseInt(prompt('Nhập đỉnh nguồn (source):', '0'));
+            const sink = parseInt(prompt('Nhập đỉnh đích (sink):', String(nodes.length - 1)));
+            
+            if (source < 0 || source >= nodes.length || sink < 0 || sink >= nodes.length) {
+                showNotification('Đỉnh không hợp lệ!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            showInfo('Ford-Fulkerson Algorithm', 
+                `Tính luồng cực đại từ ${source} → ${sink}<br>Đang tìm đường tăng luồng...`);
+            
+            // Simple implementation - find augmenting paths
+            let maxFlow = 0;
+            const capacity = Array(nodes.length).fill(0).map(() => Array(nodes.length).fill(0));
+            
+            // Initialize capacity from edges
+            edges.forEach(edge => {
+                capacity[edge.from][edge.to] = edge.weight;
+            });
+            
+            const residual = capacity.map(row => [...row]);
+            
+            // BFS to find augmenting path
+            async function bfs(s, t, parent) {
+                const visited = new Array(nodes.length).fill(false);
+                const queue = [s];
+                visited[s] = true;
+                
+                while (queue.length > 0) {
+                    const u = queue.shift();
+                    nodes[u].color = '#4caf50';
+                    draw();
+                    await sleep(animationSpeed / 2);
+                    
+                    for (let v = 0; v < nodes.length; v++) {
+                        if (!visited[v] && residual[u][v] > 0) {
+                            visited[v] = true;
+                            parent[v] = u;
+                            queue.push(v);
+                            
+                            if (v === t) return true;
+                        }
+                    }
+                    
+                    nodes[u].color = '#ff6b35';
+                    draw();
+                }
+                
+                return false;
+            }
+            
+            const parent = new Array(nodes.length);
+            let iterations = 0;
+            
+            while (await bfs(source, sink, parent)) {
+                iterations++;
+                let pathFlow = Infinity;
+                
+                // Find minimum capacity in path
+                for (let v = sink; v !== source; v = parent[v]) {
+                    const u = parent[v];
+                    pathFlow = Math.min(pathFlow, residual[u][v]);
+                }
+                
+                // Update residual capacities
+                for (let v = sink; v !== source; v = parent[v]) {
+                    const u = parent[v];
+                    residual[u][v] -= pathFlow;
+                    residual[v][u] += pathFlow;
+                    
+                    // Highlight path
+                    const edge = edges.find(e => e.from === u && e.to === v);
+                    if (edge) edge.color = '#ffc107';
+                }
+                
+                draw();
+                await sleep(animationSpeed);
+                
+                maxFlow += pathFlow;
+                resetColors();
+                
+                if (iterations > 100) break; // Prevent infinite loop
+            }
+            
+            nodes[source].color = '#4caf50';
+            nodes[sink].color = '#f44336';
+            draw();
+            
+            showInfo('Ford-Fulkerson - Hoàn thành', 
+                `Luồng cực đại: ${maxFlow}<br>Số lần tìm đường tăng: ${iterations}`);
+            showNotification(`Luồng cực đại: ${maxFlow}`, 'success');
+            
+            isAnimating = false;
+        }
+        
+        // Fleury's Algorithm (Euler Circuit)
+        async function runFleury() {
+            if (nodes.length === 0 || edges.length === 0) {
+                showNotification('Đồ thị rỗng!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            showInfo("Fleury's Algorithm", 'Tìm chu trình Euler...');
+            
+            // Check if Euler circuit exists
+            let hasEulerCircuit = true;
+            for (let i = 0; i < nodes.length; i++) {
+                const degree = getNeighbors(i).length;
+                if (degree % 2 !== 0) {
+                    hasEulerCircuit = false;
+                    break;
+                }
+            }
+            
+            if (!hasEulerCircuit) {
+                showInfo("Fleury's Algorithm", 
+                    'Đồ thị không có chu trình Euler!<br>(Cần tất cả đỉnh có bậc chẵn)');
+                showNotification('Không có chu trình Euler!', 'error');
+                isAnimating = false;
+                return;
+            }
+            
+            // Simple Fleury implementation
+            const path = [0];
+            const usedEdges = new Set();
+            let current = 0;
+            
+            while (usedEdges.size < edges.length) {
+                const neighbors = getNeighbors(current).filter(v => {
+                    const edgeKey = `${Math.min(current, v)}-${Math.max(current, v)}`;
+                    return !usedEdges.has(edgeKey);
+                });
+                
+                if (neighbors.length === 0) break;
+                
+                const next = neighbors[0];
+                const edgeKey = `${Math.min(current, next)}-${Math.max(current, next)}`;
+                usedEdges.add(edgeKey);
+                path.push(next);
+                
+                nodes[current].color = '#4caf50';
+                const edge = edges.find(e => 
+                    (e.from === current && e.to === next) ||
+                    (!isDirected && e.from === next && e.to === current)
+                );
+                if (edge) edge.color = '#ffc107';
+                
+                draw();
+                await sleep(animationSpeed);
+                
+                current = next;
+            }
+            
+            showInfo("Fleury's Algorithm - Hoàn thành", 
+                `Chu trình Euler: ${path.join(' → ')}`);
+            showNotification('Đã tìm chu trình Euler!', 'success');
+            
+            isAnimating = false;
+        }
+        
+        // Hierholzer's Algorithm
+        async function runHierholzer() {
+            if (nodes.length === 0 || edges.length === 0) {
+                showNotification('Đồ thị rỗng!', 'error');
+                return;
+            }
+            
+            isAnimating = true;
+            resetColors();
+            
+            showInfo("Hierholzer's Algorithm", 'Tìm chu trình Euler...');
+            
+            // Check Euler circuit
+            let hasEulerCircuit = true;
+            for (let i = 0; i < nodes.length; i++) {
+                const degree = getNeighbors(i).length;
+                if (degree % 2 !== 0) {
+                    hasEulerCircuit = false;
+                    break;
+                }
+            }
+            
+            if (!hasEulerCircuit) {
+                showInfo("Hierholzer's Algorithm", 
+                    'Đồ thị không có chu trình Euler!<br>(Cần tất cả đỉnh có bậc chẵn)');
+                showNotification('Không có chu trình Euler!', 'error');
+                isAnimating = false;
+                return;
+            }
+            
+            // Build adjacency list
+            const adj = Array(nodes.length).fill(0).map(() => []);
+            edges.forEach(edge => {
+                adj[edge.from].push(edge.to);
+                if (!isDirected) {
+                    adj[edge.to].push(edge.from);
+                }
+            });
+            
+            const circuit = [];
+            const stack = [0];
+            const current_path = [];
+            
+            while (stack.length > 0) {
+                const curr = stack[stack.length - 1];
+                
+                nodes[curr].color = '#4caf50';
+                draw();
+                await sleep(animationSpeed);
+                
+                if (adj[curr].length > 0) {
+                    const next = adj[curr].pop();
+                    stack.push(next);
+                    current_path.push(curr);
+                } else {
+                    circuit.push(stack.pop());
+                    if (current_path.length > 0) {
+                        current_path.pop();
+                    }
+                }
+                
+                nodes[curr].color = '#ff6b35';
+                draw();
+            }
+            
+            circuit.reverse();
+            
+            // Highlight the circuit
+            for (let i = 0; i < circuit.length; i++) {
+                nodes[circuit[i]].color = '#ffc107';
+                if (i < circuit.length - 1) {
+                    const edge = edges.find(e => 
+                        (e.from === circuit[i] && e.to === circuit[i + 1]) ||
+                        (!isDirected && e.from === circuit[i + 1] && e.to === circuit[i])
+                    );
+                    if (edge) edge.color = '#ffc107';
+                }
+            }
+            draw();
+            
+            showInfo("Hierholzer's Algorithm - Hoàn thành", 
+                `Chu trình Euler: ${circuit.join(' → ')}`);
+            showNotification('Đã tìm chu trình Euler!', 'success');
+            
+            isAnimating = false;
+        }
+        
+        // Show representation
+        function showRepresentation(type) {
+            let content = '';
+            
+            switch (type) {
+                case 'adjacency-matrix':
+                    content = '<h3>Ma trận kề</h3><pre>';
+                    const matrix = Array(nodes.length).fill(0).map(() => Array(nodes.length).fill(0));
+                    edges.forEach(edge => {
+                        matrix[edge.from][edge.to] = isWeighted ? edge.weight : 1;
+                        if (!isDirected) {
+                            matrix[edge.to][edge.from] = isWeighted ? edge.weight : 1;
+                        }
+                    });
+                    content += '    ' + nodes.map((_, i) => i).join('  ') + '\n';
+                    matrix.forEach((row, i) => {
+                        content += i + ' [' + row.map(v => String(v).padStart(2, ' ')).join(' ') + ']\n';
+                    });
+                    content += '</pre>';
+                    break;
+                    
+                case 'adjacency-list':
+                    content = '<h3>Danh sách kề</h3><pre>';
+                    const adjList = Array(nodes.length).fill(0).map(() => []);
+                    edges.forEach(edge => {
+                        const info = isWeighted ? `${edge.to}(${edge.weight})` : edge.to;
+                        adjList[edge.from].push(info);
+                        if (!isDirected) {
+                            const info2 = isWeighted ? `${edge.from}(${edge.weight})` : edge.from;
+                            adjList[edge.to].push(info2);
+                        }
+                    });
+                    adjList.forEach((list, i) => {
+                        content += `${i}: ${list.join(', ') || '(rỗng)'}\n`;
+                    });
+                    content += '</pre>';
+                    break;
+                    
+                case 'edge-list':
+                    content = '<h3>Danh sách cạnh</h3><pre>';
+                    edges.forEach(edge => {
+                        const arrow = isDirected ? '→' : '—';
+                        const weight = isWeighted ? ` (${edge.weight})` : '';
+                        content += `${edge.from} ${arrow} ${edge.to}${weight}\n`;
+                    });
+                    content += '</pre>';
+                    break;
+            }
+            
+            showInfo('Biểu diễn đồ thị', content);
+        }
+        
+        // Save/Load functions
+        function saveGraph() {
+            const data = {
+                nodes: nodes.map(n => ({x: n.x, y: n.y, id: n.id})),
+                edges: edges.map(e => ({from: e.from, to: e.to, weight: e.weight})),
+                isDirected,
+                isWeighted
+            };
+            
+            localStorage.setItem('graph_save', JSON.stringify(data));
+            showNotification('Đã lưu đồ thị!', 'success');
+        }
+        
+        function loadGraph() {
+            const data = localStorage.getItem('graph_save');
+            if (!data) {
+                showNotification('Không tìm thấy dữ liệu đã lưu!', 'error');
+                return;
+            }
+            
+            try {
+                const parsed = JSON.parse(data);
+                nodes = parsed.nodes.map(n => new Node(n.x, n.y, n.id));
+                edges = parsed.edges.map(e => new Edge(e.from, e.to, e.weight));
+                isDirected = parsed.isDirected;
+                isWeighted = parsed.isWeighted;
+                
+                document.getElementById('directed').checked = isDirected;
+                document.getElementById('weighted').checked = isWeighted;
+                
+                updateCounts();
+                draw();
+                showNotification('Đã tải đồ thị!', 'success');
+            } catch (e) {
+                showNotification('Lỗi khi tải đồ thị!', 'error');
+            }
+        }
+        
+        function importGraph() {
+            document.getElementById('importModal').classList.add('show');
+        }
+        
+        function exportGraph() {
+            const data = {
+                nodes: nodes.map(n => ({x: n.x, y: n.y, id: n.id})),
+                edges: edges.map(e => ({from: e.from, to: e.to, weight: e.weight})),
+                isDirected,
+                isWeighted
+            };
+            
+            document.getElementById('exportData').value = JSON.stringify(data, null, 2);
+            document.getElementById('exportModal').classList.add('show');
+        }
+        
+        function processImport() {
+            try {
+                const data = JSON.parse(document.getElementById('importData').value);
+                nodes = data.nodes.map(n => new Node(n.x, n.y, n.id));
+                edges = data.edges.map(e => new Edge(e.from, e.to, e.weight));
+                isDirected = data.isDirected;
+                isWeighted = data.isWeighted;
+                
+                document.getElementById('directed').checked = isDirected;
+                document.getElementById('weighted').checked = isWeighted;
+                
+                updateCounts();
+                draw();
+                closeModal();
+                showNotification('Import thành công!', 'success');
+            } catch (e) {
+                showNotification('Lỗi: Dữ liệu JSON không hợp lệ!', 'error');
+            }
+        }
+        
+        function closeModal() {
+            document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
+        }
+        
+        function copyToClipboard() {
+            const text = document.getElementById('exportData').value;
+            navigator.clipboard.writeText(text);
+            showNotification('Đã copy vào clipboard!', 'success');
+        }
+        
+        // Utility functions
+        function getNeighbors(nodeId) {
+            const neighbors = [];
+            edges.forEach(edge => {
+                if (edge.from === nodeId) {
+                    neighbors.push(edge.to);
+                } else if (!isDirected && edge.to === nodeId) {
+                    neighbors.push(edge.from);
+                }
+            });
+            return neighbors;
+        }
+        
+        function resetColors() {
+            nodes.forEach(node => node.color = '#2196f3');
+            edges.forEach(edge => edge.color = '#90caf9');
+            draw();
+        }
+        
+        function resetVisualization() {
+            isAnimating = false;
+            resetColors();
+            hideInfo();
+            updateStatus('Sẵn sàng');
+        }
+        
+        function showInfo(title, content) {
+            document.getElementById('infoPanel').classList.add('show');
+            document.querySelector('.info-title').textContent = title;
+            document.querySelector('.info-content').innerHTML = content;
+        }
+        
+        function hideInfo() {
+            document.getElementById('infoPanel').classList.remove('show');
+        }
+        
+        function updateStatus(text) {
+            document.getElementById('statusText').textContent = text;
+        }
+        
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        // Close modal on click outside
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+        });
+        
+        // Initial status
+        updateStatus('Sẵn sàng - Click để bắt đầu');
+    </script>
+</body>
+</html>
